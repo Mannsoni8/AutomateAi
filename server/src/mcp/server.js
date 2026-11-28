@@ -794,7 +794,9 @@ IMPORTANT:
   async ({ imageUrl, prompt }) => {
     try {
       const safeUrl = assertSafePublicHttpsUrl(imageUrl);
-      const imageResponse = await fetch(safeUrl, {
+      const fetchUrl = convertCloudinaryToJpeg(safeUrl);
+      const imageResponse = await fetch(fetchUrl, {
+        headers: { "User-Agent": "AutomateAI/1.0" },
         signal: AbortSignal.timeout(15000),
       });
 
@@ -902,18 +904,19 @@ IMPORTANT:
             error.status ?? error.statusCode ?? error.response?.status,
           );
 
-          const temporary =
-            [404, 429, 500, 502, 503, 504].includes(status) ||
-            /high demand|overloaded|temporarily unavailable|resource exhausted|rate limit|no longer available|not found|deprecated/i.test(
+          const isAuthError =
+            status === 401 ||
+            status === 403 ||
+            /api key not valid|invalid api key|permission denied/i.test(
               error.message || "",
             );
 
-          if (!temporary) {
+          if (isAuthError) {
             throw error;
           }
 
           console.warn(
-            `Gemini ${model} temporarily unavailable. Trying fallback.`,
+            `Gemini ${model} failed (${status || error.message}). Trying fallback.`,
           );
         }
       }
