@@ -119,7 +119,7 @@ const CreateAgent = () => {
             </span>
 
             <span className="text-sm font-medium tracking-tight">
-              Automate AI
+Orbit Flow AI
             </span>
           </Link>
 

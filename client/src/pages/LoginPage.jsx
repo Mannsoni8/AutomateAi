@@ -21,7 +21,7 @@ const LoginPage = ({ initialMode = "signin" }) => {
           </div>
 
           <p className="mt-2 text-sm font-medium tracking-tight text-zinc-200">
-            Automate AI
+Orbit Flow AI
           </p>
         </div>
 

@@ -553,7 +553,7 @@ const HomePage = () => {
               </span>
 
               <span className="hidden text-sm font-semibold tracking-tight text-white sm:inline">
-                Automate AI
+Orbit Flow AI
               </span>
             </Link>
           </div>

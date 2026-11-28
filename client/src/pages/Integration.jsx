@@ -67,7 +67,9 @@ const Integration = () => {
       if (id === "gmail" || id === "google_calender") {
         const data = await connectGoogle();
         if (!data?.url) {
-          throw new Error(data?.message || "Google authorization URL not received.");
+          throw new Error(
+            data?.message || "Google authorization URL not received.",
+          );
         }
         if (data.success === false) {
           setError(data.message || "Unable to connect integration");
@@ -81,7 +83,9 @@ const Integration = () => {
       if (id === "instagram") {
         const data = await connectInstagram();
         if (!data?.url) {
-          throw new Error(data?.message || "Instagram authorization URL not received.");
+          throw new Error(
+            data?.message || "Instagram authorization URL not received.",
+          );
         }
         if (data.success === false) {
           setError(data.message || "Unable to connect integration");
@@ -93,7 +97,11 @@ const Integration = () => {
       }
     } catch (err) {
       console.error("Connect error:", err);
-      setError(err?.response?.data?.message || err?.message || "Unable to connect integration");
+      setError(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Unable to connect integration",
+      );
       setConnecting(null);
     }
   };
@@ -123,7 +131,11 @@ const Integration = () => {
       }
     } catch (err) {
       console.error("Disconnect error:", err);
-      setError(err?.response?.data?.message || err?.message || "Failed to disconnect integration");
+      setError(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Failed to disconnect integration",
+      );
     } finally {
       setDisconnecting(null);
     }
@@ -144,7 +156,7 @@ const Integration = () => {
 
   useEffect(() => {
     fetchAllIntegrations();
-  }, [connecting,disconnecting]);
+  }, [connecting, disconnecting]);
 
   return (
     <div className="relative min-h-screen bg-[radial-gradient(ellipse_80%_50%_at_50%_0%,#2b2f3a_0%,#191b21_55%,#121317_100%)] text-white">
@@ -160,7 +172,7 @@ const Integration = () => {
             </span>
 
             <span className="text-sm font-medium tracking-tight">
-              Automate AI
+              Orbit Flow AI
             </span>
           </Link>
 
@@ -180,7 +192,7 @@ const Integration = () => {
               Integrations
             </h1>
             <p className="text-sm text-zinc-500">
-              Connect your accounts and let AutoMate AI handel tasks for you.
+              Connect your accounts and let Orbit Flow AI handle tasks for you.
             </p>
           </div>
           <Separator />

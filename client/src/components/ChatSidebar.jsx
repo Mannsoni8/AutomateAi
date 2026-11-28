@@ -92,7 +92,7 @@ export const ChatSidebar = ({
               <Workflow size={17} />
             </span>
             <span className="text-sm font-semibold tracking-tight text-white">
-              Automate AI
+              Orbit Flow AI
             </span>
           </Link>
 

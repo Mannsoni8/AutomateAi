@@ -84,7 +84,7 @@ const Agents = () => {
             </span>
 
             <span className="text-sm font-medium tracking-tight">
-              Automate AI
+              Orbit Flow AI
             </span>
           </Link>
 
@@ -140,7 +140,9 @@ const Agents = () => {
                   className="h-10 rounded-xl border-white/10 bg-white/[0.04] pl-9 text-white backdrop-blur-xl placeholder:text-zinc-500 focus-visible:border-white/25 focus-visible:ring-white/10"
                 />
               </div>
-              <p className="text-xs text-zinc-500">{(agents || []).length} Agents</p>
+              <p className="text-xs text-zinc-500">
+                {(agents || []).length} Agents
+              </p>
             </div>
           </div>
           {loading ? (
@@ -189,10 +191,7 @@ const Agents = () => {
                         size="sm"
                         className="h-8 gap-1.5 rounded-lg text-zinc-300 hover:bg-white/10 hover:text-white">
                         <span>Use Agent</span>
-                        <ArrowLeft
-                          size={16}
-                          className="rotate-180 shrink-0"
-                        />
+                        <ArrowLeft size={16} className="rotate-180 shrink-0" />
                       </Button>
                     </div>
                   </div>
@@ -223,4 +222,3 @@ const Agents = () => {
 };
 
 export default Agents;
-
