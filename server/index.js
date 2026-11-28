@@ -22,6 +22,24 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
+// Block MongoDB operator injection ($ne, $gt, etc.) in incoming HTTP payloads
+const hasDollarKey = (obj) => {
+  if (!obj || typeof obj !== "object") return false;
+  if (Array.isArray(obj)) return obj.some(hasDollarKey);
+  for (const key of Object.keys(obj)) {
+    if (key.startsWith("$") || key.includes(".")) return true;
+    if (hasDollarKey(obj[key])) return true;
+  }
+  return false;
+};
+
+app.use((req, res, next) => {
+  if (hasDollarKey(req.body) || hasDollarKey(req.query) || hasDollarKey(req.params)) {
+    return res.status(400).json({ message: "Invalid request payload" });
+  }
+  next();
+});
+
 const allowedOrigins = (config.FRONTED_URL || "")
   .split(",")
   .map((url) => url.trim().replace(/\/+$/, ""))
