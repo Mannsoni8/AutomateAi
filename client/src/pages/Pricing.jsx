@@ -28,7 +28,7 @@ const plans = [
   {
     id: "starter",
     name: "Starter",
-    description: "Try Orbit Flow AI and explore the possibilities.",
+    description: "Try Automate AI and explore the possibilities.",
     price: "Free",
     credits: 100,
     icon: Zap,
@@ -115,7 +115,7 @@ const Pricing = () => {
         key: key_id,
         amount: order.amount,
         currency: order.currency || "INR",
-        name: "Orbit Flow AI",
+        name: "Automate AI",
         description: `${planDetails?.name || planId} Plan - ${planDetails?.credits || 0} Credits`,
         order_id: order.id,
         prefill: {
@@ -196,7 +196,7 @@ const Pricing = () => {
             <span className="grid size-8 place-items-center rounded-lg bg-white text-zinc-900">
               <Workflow size={17} />
             </span>
-            <span className="text-sm font-medium">Orbit Flow AI</span>
+            <span className="text-sm font-medium">Automate AI</span>
           </Link>
 
           <Link
@@ -216,7 +216,7 @@ const Pricing = () => {
 
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl">
               Unlock more with{" "}
-              <span className="text-violet-300">Orbit Flow AI.</span>
+              <span className="text-violet-300">Automate AI.</span>
             </h1>
 
             <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base">

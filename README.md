@@ -1,6 +1,6 @@
 <div align="center">
 
-# ⚡ Orbit Flow AI
+# ⚡ Automate AI
 
 ### *Autonomous Multi-Agent Workflow Engine with Human-in-the-Loop Approvals*
 
@@ -21,7 +21,7 @@
 
 ## 📖 Overview
 
-**Orbit Flow AI** is an enterprise-grade agentic assistant that coordinates specialized AI tools using **LangGraph** and the **Model Context Protocol (MCP)**. It bridges natural language reasoning with real-world task execution—managing Google Calendar schedules, composing and dispatching Gmail messages, publishing verified Instagram media containers, analyzing multimodal vision prompts, and managing account credits via Razorpay.
+**Automate AI** is an enterprise-grade agentic assistant that coordinates specialized AI tools using **LangGraph** and the **Model Context Protocol (MCP)**. It bridges natural language reasoning with real-world task execution—managing Google Calendar schedules, composing and dispatching Gmail messages, publishing verified Instagram media containers, analyzing multimodal vision prompts, and managing account credits via Razorpay.
 
 ---
 
@@ -225,7 +225,7 @@ AutomateAi/
 
 ## 🧪 Testing Suite
 
-Orbit Flow AI includes a comprehensive test suite built with Node.js's native test runner (`node:test` & `node:assert/strict`) requiring zero external test dependencies:
+Automate AI includes a comprehensive test suite built with Node.js's native test runner (`node:test` & `node:assert/strict`) requiring zero external test dependencies:
 
 ```bash
 # Run server test suite (56 tests across 15 suites)

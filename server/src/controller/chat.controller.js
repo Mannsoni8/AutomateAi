@@ -73,7 +73,7 @@ export const chatController = async (req, res) => {
       const agentConfig = userAgent || {
         name: "Automate Assistant",
         instructions:
-          "You are Orbit Flow AI, a helpful personal assistant with web search, Gmail, Google Calendar, and Instagram publishing capabilities.",
+          "You are Automate AI, a helpful personal assistant with web search, Gmail, Google Calendar, and Instagram publishing capabilities.",
       };
       graphToInvoke = await createAgentGraph(agentConfig, req.user._id);
       threadId = buildUserThreadId(
@@ -273,7 +273,7 @@ export const resumeChatController = async (req, res) => {
       const agentConfig = userAgent || {
         name: "Automate Assistant",
         instructions:
-          "You are Orbit Flow AI, a helpful personal assistant with web search, Gmail, Google Calendar, and Instagram publishing capabilities.",
+          "You are Automate AI, a helpful personal assistant with web search, Gmail, Google Calendar, and Instagram publishing capabilities.",
       };
       graphToInvoke = await createAgentGraph(agentConfig, req.user._id);
     }

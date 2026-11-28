@@ -172,7 +172,7 @@ const Integration = () => {
             </span>
 
             <span className="text-sm font-medium tracking-tight">
-              Orbit Flow AI
+              Automate AI
             </span>
           </Link>
 
@@ -192,7 +192,7 @@ const Integration = () => {
               Integrations
             </h1>
             <p className="text-sm text-zinc-500">
-              Connect your accounts and let Orbit Flow AI handle tasks for you.
+              Connect your accounts and let Automate AI handle tasks for you.
             </p>
           </div>
           <Separator />
