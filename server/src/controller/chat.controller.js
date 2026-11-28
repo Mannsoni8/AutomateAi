@@ -6,6 +6,15 @@ import { createAgentGraph } from "../utils/agentGraph.js";
 import { deductCredits } from "../utils/deductCredits.js";
 import { isSafeCloudinaryImageUrl } from "../utils/validateImageUrl.js";
 
+const formatPlainTextResponse = (text) => {
+  if (typeof text !== "string") return "";
+  return text
+    .replace(/^(\s*)\*\s+/gm, "$1- ")
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/\*/g, "");
+};
+
 const buildUserThreadId = (userId, clientThreadId, suffix = "default") => {
   const uid = String(userId);
   if (
@@ -92,7 +101,9 @@ export const chatController = async (req, res) => {
 
     await deductCredits({ userId: req.user._id, credits: 2 });
 
-    const lastMessage = data.messages[data.messages.length - 1]?.content || "";
+    const lastMessage = formatPlainTextResponse(
+      data.messages[data.messages.length - 1]?.content || "",
+    );
 
     return res.status(200).json(lastMessage);
   } catch (error) {
@@ -193,8 +204,9 @@ export const agentChatController = async (req, res) => {
 
     await deductCredits({ userId: req.user._id, credits: 10 });
 
-    const lastMessage =
-      result.messages[result.messages.length - 1]?.content || "";
+    const lastMessage = formatPlainTextResponse(
+      result.messages[result.messages.length - 1]?.content || "",
+    );
 
     return res.status(200).json(lastMessage);
   } catch (error) {
@@ -288,8 +300,9 @@ export const resumeChatController = async (req, res) => {
 
     await deductCredits({ userId: req.user._id, credits: 10 });
 
-    const lastMessage =
-      result.messages[result.messages.length - 1]?.content || "";
+    const lastMessage = formatPlainTextResponse(
+      result.messages[result.messages.length - 1]?.content || "",
+    );
 
     return res.status(200).json(lastMessage);
   } catch (error) {
