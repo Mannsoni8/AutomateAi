@@ -1,10 +1,10 @@
 import mongoose from "mongoose";
-const userShema = new mongoose.Schema(
+
+const userSchema = new mongoose.Schema(
   {
     firebaseUid: {
       type: String,
-      sparse: true,
-      unique: true,
+      default: undefined,
     },
     name: {
       type: String,
@@ -26,7 +26,7 @@ const userShema = new mongoose.Schema(
     authProvider: {
       type: String,
       enum: ["local", "firebase", "google"],
-      default: "firebase",
+      default: "local",
     },
     profilePicture: {
       type: String,
@@ -43,6 +43,16 @@ const userShema = new mongoose.Schema(
   },
 );
 
-const userModel = mongoose.model("User", userShema);
+// Partial unique index: enforces unique firebaseUid ONLY when firebaseUid is a string,
+// allowing multiple email/password users without a firebaseUid.
+userSchema.index(
+  { firebaseUid: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { firebaseUid: { $type: "string" } },
+  },
+);
+
+const userModel = mongoose.model("User", userSchema);
 
 export default userModel;

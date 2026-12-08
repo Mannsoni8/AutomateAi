@@ -26,7 +26,7 @@ Automate AI
         </div>
 
         <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_20px_60px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:p-6">
-          <LoginForm initialMode={initialMode} />
+          <LoginForm key={initialMode} initialMode={initialMode} />
         </div>
 
       </div>

@@ -34,7 +34,11 @@ const hasDollarKey = (obj) => {
 };
 
 app.use((req, res, next) => {
-  if (hasDollarKey(req.body) || hasDollarKey(req.query) || hasDollarKey(req.params)) {
+  if (
+    hasDollarKey(req.body) ||
+    hasDollarKey(req.query) ||
+    hasDollarKey(req.params)
+  ) {
     return res.status(400).json({ message: "Invalid request payload" });
   }
   next();
@@ -68,6 +72,14 @@ app.use("/api/agents", agentRouter);
 app.use("/api/chat", chatRouter);
 app.use("/api/integrations", integrationRouter);
 app.use("/api/payment", paymentRouter);
+
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Server is running",
+    timestamp: new Date(),
+  });
+});
 
 // Handle 404 for missing routes
 app.use((req, res) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "cn";
 import { useNavigate } from "react-router-dom";
 
@@ -69,12 +69,6 @@ export function LoginForm({ className, initialMode = "signin", ...props }) {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
-
-  useEffect(() => {
-    setMode(initialMode);
-    setErrorMsg("");
-    setSuccessMsg("");
-  }, [initialMode]);
 
   const switchMode = (nextMode) => {
     setMode(nextMode);

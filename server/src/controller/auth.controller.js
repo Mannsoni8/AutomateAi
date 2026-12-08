@@ -120,6 +120,11 @@ export const signupController = async (req, res) => {
       token,
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        message: "An account with this email already exists. Please sign in.",
+      });
+    }
     console.error("Signup controller error:", error);
     return res.status(500).json({
       message: error.message || "Internal server error during signup",
@@ -193,8 +198,8 @@ export const signinController = async (req, res) => {
 
 export const loginController = async (req, res) => {
   try {
-    const { token: firebaseToken } = req.body;
-    if (!firebaseToken) {
+    const { token: firebaseToken } = req.body || {};
+    if (typeof firebaseToken !== "string" || !firebaseToken.trim()) {
       return res.status(400).json({ message: "Firebase token is required" });
     }
 
@@ -207,20 +212,32 @@ export const loginController = async (req, res) => {
     }
 
     const normalizedEmail = (decoded.email || "").toLowerCase().trim();
+    if (!normalizedEmail) {
+      return res.status(400).json({ message: "Verified email is required" });
+    }
 
     // Find existing user by firebaseUid OR by email to prevent duplicate key errors
     let user = await userModel.findOne({
       $or: [
         { firebaseUid: decoded.uid },
-        ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
+        { email: normalizedEmail },
       ],
     });
 
     if (user) {
+      // Prevent account takeover: only link a different firebaseUid if Firebase verified the email
+      if (
+        user.firebaseUid !== decoded.uid &&
+        decoded.email_verified === false
+      ) {
+        return res.status(403).json({
+          message: "Email must be verified before linking Google Sign-In.",
+        });
+      }
       // Update existing record, syncing firebaseUid and latest profile info
       user.firebaseUid = decoded.uid;
       user.name = decoded.name || decoded.displayName || user.name || "User";
-      if (normalizedEmail) user.email = normalizedEmail;
+      user.email = normalizedEmail;
       if (decoded.picture) user.profilePicture = decoded.picture;
       await user.save();
     } else {

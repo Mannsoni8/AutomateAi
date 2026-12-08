@@ -3,9 +3,14 @@ import assert from "node:assert/strict";
 import userModel from "../src/model/user.model.js";
 import {
   loginController,
+  logoutController,
+  meController,
   signinController,
   signupController,
 } from "../src/controller/auth.controller.js";
+import { protect } from "../src/middleware/protect.middleware.js";
+import { config } from "../src/config/env.js";
+import jwt from "jsonwebtoken";
 import { getAuth } from "firebase-admin/auth";
 
 const createMockRes = () => {
@@ -13,6 +18,7 @@ const createMockRes = () => {
     statusCode: 200,
     body: null,
     cookies: {},
+    clearedCookies: {},
     status(code) {
       this.statusCode = code;
       return this;
@@ -23,6 +29,10 @@ const createMockRes = () => {
     },
     cookie(name, val, options) {
       this.cookies[name] = { val, options };
+      return this;
+    },
+    clearCookie(name, options) {
+      this.clearedCookies[name] = options;
       return this;
     },
   };
@@ -252,6 +262,129 @@ describe("Authentication & Account Linking Tests", () => {
     } finally {
       userModel.findOne = originalFindOne;
       userModel.create = originalCreate;
+    }
+  });
+
+  it("handles concurrent signup E11000 duplicate email gracefully with 409", async () => {
+    const originalFindOne = userModel.findOne;
+    const originalCreate = userModel.create;
+    try {
+      userModel.findOne = async () => null;
+      userModel.create = async () => {
+        const err = new Error("E11000 duplicate key error");
+        err.code = 11000;
+        throw err;
+      };
+
+      const req = {
+        body: {
+          name: "Race User",
+          email: "race@example.com",
+          password: "password123",
+        },
+      };
+      const res = createMockRes();
+      await signupController(req, res);
+
+      assert.equal(res.statusCode, 409);
+      assert.match(res.body.message, /already exists/i);
+    } finally {
+      userModel.findOne = originalFindOne;
+      userModel.create = originalCreate;
+    }
+  });
+
+  it("rejects invalid/expired Firebase tokens and blocks unverified email linking", async () => {
+    const originalAuth = getAuth();
+    const originalVerify = originalAuth.verifyIdToken;
+    const originalFindOne = userModel.findOne;
+
+    try {
+      // 1. Expired/invalid token -> 401
+      originalAuth.verifyIdToken = async () => {
+        throw new Error("Firebase ID token has expired");
+      };
+      const expiredRes = createMockRes();
+      await loginController({ body: { token: "expired_tok" } }, expiredRes);
+      assert.equal(expiredRes.statusCode, 401);
+
+      // 2. Unverified email trying to link to an existing local user -> 403
+      originalAuth.verifyIdToken = async () => ({
+        uid: "attacker_uid",
+        email: "victim@example.com",
+        email_verified: false,
+      });
+      userModel.findOne = async () => ({
+        _id: "usr_victim",
+        email: "victim@example.com",
+        firebaseUid: undefined,
+      });
+      const hijackRes = createMockRes();
+      await loginController({ body: { token: "unverified_tok" } }, hijackRes);
+      assert.equal(hijackRes.statusCode, 403);
+    } finally {
+      originalAuth.verifyIdToken = originalVerify;
+      userModel.findOne = originalFindOne;
+    }
+  });
+
+  it("verifies protect middleware, /me, and /logout cookie clearing", async () => {
+    const originalFindById = userModel.findById;
+    const originalSecret = config.JWT_SECRET;
+    try {
+      config.JWT_SECRET = "test_jwt_secret_for_auth_suite";
+      const mockUser = { _id: "usr_me_1", name: "Me User", email: "me@example.com" };
+
+      userModel.findById = () => ({
+        select: async () => mockUser,
+      });
+
+      // 1. Missing token -> 401
+      const noTokenRes = createMockRes();
+      let nextCalled = false;
+      await protect({ cookies: {}, headers: {} }, noTokenRes, () => {
+        nextCalled = true;
+      });
+      assert.equal(noTokenRes.statusCode, 401);
+      assert.equal(nextCalled, false);
+
+      // 2. Invalid JWT -> 401
+      const badJwtRes = createMockRes();
+      await protect(
+        { cookies: { token: "invalid.jwt.value" }, headers: {} },
+        badJwtRes,
+        () => {
+          nextCalled = true;
+        },
+      );
+      assert.equal(badJwtRes.statusCode, 401);
+      assert.equal(nextCalled, false);
+
+      // 3. Valid cookie JWT -> req.user populated + meController returns 200
+      const validJwt = jwt.sign({ userId: mockUser._id }, config.JWT_SECRET, {
+        expiresIn: "1h",
+      });
+      const req = { cookies: { token: validJwt }, headers: {} };
+      const validRes = createMockRes();
+      await protect(req, validRes, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, true);
+      assert.equal(req.user._id, mockUser._id);
+
+      const meRes = createMockRes();
+      await meController(req, meRes);
+      assert.equal(meRes.statusCode, 200);
+      assert.equal(meRes.body.email, "me@example.com");
+
+      // 4. Logout clears cookie
+      const logoutRes = createMockRes();
+      await logoutController({}, logoutRes);
+      assert.equal(logoutRes.statusCode, 200);
+      assert.ok(logoutRes.clearedCookies.token, "Must clear token cookie on logout");
+    } finally {
+      userModel.findById = originalFindById;
+      config.JWT_SECRET = originalSecret;
     }
   });
 });

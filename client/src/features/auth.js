@@ -63,6 +63,10 @@ export const me = async () => {
     const { data } = await api.get("/api/auth/me");
     return data;
   } catch (error) {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("token");
+      return null;
+    }
     console.error("Me API Error:", error.response?.data || error.message);
     throw error;
   }

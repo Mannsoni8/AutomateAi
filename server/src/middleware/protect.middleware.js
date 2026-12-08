@@ -24,6 +24,10 @@ export const protect = async (req, res, next) => {
       return res.status(401).json({ message: "Unauthorized: Invalid token" });
     }
 
+    if (!decoded?.userId) {
+      return res.status(401).json({ message: "Unauthorized: Invalid token payload" });
+    }
+
     const user = await userModel.findById(decoded.userId).select("-__v");
 
     if (!user) {

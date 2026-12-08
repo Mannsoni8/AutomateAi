@@ -21,9 +21,7 @@ const App = () => {
     const fetchUser = async () => {
       try {
         const data = await me();
-        if (data) {
-          dispatch(setUserData(data));
-        }
+        dispatch(setUserData(data || null));
       } catch {
         dispatch(setUserData(null));
       } finally {
