@@ -21,12 +21,12 @@ integrationRouter.get(
 );
 integrationRouter.get("/instagram/callback", instagramCallbackController);
 
-integrationRouter.get(
+integrationRouter.post(
   "/instagram/disconnect",
   protect,
   disconnectIntegrationController,
 );
-integrationRouter.get(
+integrationRouter.post(
   "/google/disconnect",
   protect,
   disconnectIntegrationController,

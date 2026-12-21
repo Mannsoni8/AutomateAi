@@ -28,7 +28,7 @@ export const connectInstagram = async () => {
 
 export const disconnectGoogle = async () => {
   try {
-    const { data } = await api.get("/api/integrations/google/disconnect");
+    const { data } = await api.post("/api/integrations/google/disconnect");
     return data;
   } catch (error) {
     console.error(
@@ -41,7 +41,7 @@ export const disconnectGoogle = async () => {
 
 export const disconnectInstagram = async () => {
   try {
-    const { data } = await api.get("/api/integrations/instagram/disconnect");
+    const { data } = await api.post("/api/integrations/instagram/disconnect");
     return data;
   } catch (error) {
     console.error(

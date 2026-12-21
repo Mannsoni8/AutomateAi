@@ -16,7 +16,7 @@ import {
   Trash,
   Workflow,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 
@@ -45,7 +45,7 @@ const Agents = () => {
     );
   });
 
-  const fetchAgent = async () => {
+  const fetchAgent = useCallback(async () => {
     dispatch(setagentsLoading(true));
     try {
       const data = await getAllAgents();
@@ -55,11 +55,11 @@ const Agents = () => {
     } finally {
       dispatch(setagentsLoading(false));
     }
-  };
+  }, [dispatch]);
 
   useEffect(() => {
     fetchAgent();
-  }, []);
+  }, [fetchAgent]);
 
   const handelDelete = async (id) => {
     try {

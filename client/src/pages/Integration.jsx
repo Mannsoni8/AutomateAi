@@ -155,7 +155,8 @@ const Integration = () => {
   };
 
   useEffect(() => {
-    fetchAllIntegrations();
+    const timer = setTimeout(() => { void fetchAllIntegrations(); }, 0);
+    return () => clearTimeout(timer);
   }, [connecting, disconnecting]);
 
   return (

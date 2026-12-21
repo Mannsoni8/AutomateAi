@@ -22,7 +22,7 @@ import jwt from "jsonwebtoken";
 import { invokeWithRateLimitRetry } from "./retry.js";
 import { sanitizeMessages } from "./sanitizeMessages.js";
 import { ChatGoogle } from "@langchain/google";
-import { assertSafePublicHttpsUrl } from "./validateImageUrl.js";
+import { assertSafePublicHttpsUrl, fetchPublicImage } from "./validateImageUrl.js";
 
 const llm = new ChatGroq({
   model: config.GROQ_MODEL || "openai/gpt-oss-120b",
@@ -67,9 +67,7 @@ const generateCaption = async (imageUrl) => {
   try {
     const safeUrl = assertSafePublicHttpsUrl(imageUrl);
 
-    const imageResponse = await fetch(safeUrl, {
-      signal: AbortSignal.timeout(15000),
-    });
+    const imageResponse = await fetchPublicImage(safeUrl);
 
     if (!imageResponse.ok) {
       throw new Error(`Image fetch failed: ${imageResponse.status}`);

@@ -21,7 +21,6 @@ authRouter.post("/signup", authLimiter, signupController);
 authRouter.post("/signin", authLimiter, signinController);
 authRouter.post("/login", authLimiter, loginController);
 authRouter.post("/logout", logoutController);
-authRouter.get("/logout", logoutController);
 authRouter.get("/me", protect, meController);
 
 export default authRouter;

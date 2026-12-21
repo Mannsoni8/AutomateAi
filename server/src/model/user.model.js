@@ -32,6 +32,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    creditedOrders: { type: [String], default: [], select: false },
     credits: {
       type: Number,
       default: 100,

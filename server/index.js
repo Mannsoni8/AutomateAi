@@ -49,6 +49,8 @@ const allowedOrigins = (config.FRONTED_URL || "")
   .map((url) => url.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
+if (process.env.NODE_ENV === "production" && !allowedOrigins.length) throw new Error("FRONTED_URL is required in production");
+
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -67,6 +69,14 @@ app.use(
   }),
 );
 
+app.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method) || !req.cookies?.token) return next();
+  const origin = req.get("Origin");
+  if (process.env.NODE_ENV === "production" && (!origin || !allowedOrigins.includes(origin.replace(/\/+$/, "")))) {
+    return res.status(403).json({ message: "Untrusted request origin" });
+  }
+  next();
+});
 app.use("/api/auth", authRouter);
 app.use("/api/agents", agentRouter);
 app.use("/api/chat", chatRouter);
@@ -99,3 +109,4 @@ await connectDB();
 app.listen(port, () => {
   console.log("Server is running");
 });
+

@@ -152,8 +152,9 @@ describe("Razorpay Payment Controller Tests", () => {
 
     it("successfully validates authentic signature, marks paid, and increments credits", async () => {
       const originalFindOne = paymentModel.findOne;
+      const originalUpdateOne = paymentModel.updateOne;
       const originalFindOneAndUpdate = paymentModel.findOneAndUpdate;
-      const originalFindByIdAndUpdate = userModel.findByIdAndUpdate;
+      const originalFindByIdAndUpdate = userModel.findOneAndUpdate;
       const originalSecret = config.RAZORPAY_KEY_SECRET;
 
       try {
@@ -178,22 +179,20 @@ describe("Razorpay Payment Controller Tests", () => {
         };
 
         let atomicUpdated = false;
-        paymentModel.findOneAndUpdate = async (filter, update) => {
+
+        paymentModel.updateOne = async (filter, update) => {
           assert.equal(filter.razorpayOrderId, orderId);
-          assert.equal(filter.status, "created");
-          if (mockPayment.status !== "created") return null;
           mockPayment.status = update.$set.status;
           mockPayment.razorpayPaymentId = update.$set.razorpayPaymentId;
           atomicUpdated = true;
-          return mockPayment;
         };
-
         let creditIncremented = false;
-        userModel.findByIdAndUpdate = async (id, update) => {
-          assert.equal(id, "usr_1");
-          assert.deepEqual(update, { $inc: { credits: 500 } });
+        userModel.findOneAndUpdate = async (filter, update) => {
+          assert.equal(filter._id, "usr_1");
+          assert.equal(filter.creditedOrders.$ne, orderId);
+          assert.equal(update.$inc.credits, 500);
           creditIncremented = true;
-          return { _id: id, credits: 600 };
+          return { _id: filter._id, credits: 600 };
         };
 
         const req = {
@@ -219,10 +218,12 @@ describe("Razorpay Payment Controller Tests", () => {
         assert.equal(creditIncremented, true, "User credits must be incremented in DB");
       } finally {
         paymentModel.findOne = originalFindOne;
+        paymentModel.updateOne = originalUpdateOne;
         paymentModel.findOneAndUpdate = originalFindOneAndUpdate;
-        userModel.findByIdAndUpdate = originalFindByIdAndUpdate;
+        userModel.findOneAndUpdate = originalFindByIdAndUpdate;
         config.RAZORPAY_KEY_SECRET = originalSecret;
       }
     });
   });
 });
+

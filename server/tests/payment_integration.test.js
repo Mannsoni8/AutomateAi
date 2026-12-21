@@ -35,10 +35,11 @@ describe("End-to-End Payment & Credit Top-Up Integration Tests", () => {
     const paymentStore = new Map();
     let userBalance = 100; // Starter free credits
 
+    const originalUpdateOne = paymentModel.updateOne;
     const originalCreate = paymentModel.create;
     const originalFindOne = paymentModel.findOne;
     const originalFindOneAndUpdate = paymentModel.findOneAndUpdate;
-    const originalFindByIdAndUpdate = userModel.findByIdAndUpdate;
+    const originalFindByIdAndUpdate = userModel.findOneAndUpdate;
     const originalSecret = config.RAZORPAY_KEY_SECRET;
     const originalKeyId = config.RAZORPAY_KEY_ID;
 
@@ -75,19 +76,19 @@ describe("End-to-End Payment & Credit Top-Up Integration Tests", () => {
         return paymentStore.get(query.razorpayOrderId) || null;
       };
 
-      paymentModel.findOneAndUpdate = async (filter, update) => {
+      paymentModel.updateOne = async (filter, update) => {
         const record = paymentStore.get(filter.razorpayOrderId);
-        if (!record || record.status !== filter.status) return null;
+        if (!record) return null;
         record.status = update.$set.status;
         record.razorpayPaymentId = update.$set.razorpayPaymentId;
         return record;
       };
 
-      userModel.findByIdAndUpdate = async (id, update) => {
+      userModel.findOneAndUpdate = async (id, update) => {
         if (update?.$inc?.credits) {
           userBalance += update.$inc.credits;
         }
-        return { _id: id, credits: userBalance };
+        return { _id: id._id, credits: userBalance };
       };
 
       // 1. User selects "pro" plan (500 credits, ₹299)
@@ -152,10 +153,11 @@ describe("End-to-End Payment & Credit Top-Up Integration Tests", () => {
         razorpayInstance.orders.create = originalOrdersCreate;
       }
     } finally {
+      paymentModel.updateOne = originalUpdateOne;
       paymentModel.create = originalCreate;
       paymentModel.findOne = originalFindOne;
       paymentModel.findOneAndUpdate = originalFindOneAndUpdate;
-      userModel.findByIdAndUpdate = originalFindByIdAndUpdate;
+      userModel.findOneAndUpdate = originalFindByIdAndUpdate;
       config.RAZORPAY_KEY_SECRET = originalSecret;
       config.RAZORPAY_KEY_ID = originalKeyId;
     }

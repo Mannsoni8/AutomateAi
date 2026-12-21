@@ -1,16 +1,16 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import LoginPage from "./pages/LoginPage";
-import { useEffect, useState } from "react";
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+import { lazy, Suspense, useEffect, useState } from "react";
 import { me } from "./features/auth.js";
 import { useDispatch, useSelector } from "react-redux";
-import HomePage from "./pages/HomePage";
+const HomePage = lazy(() => import("./pages/HomePage"));
 import { setUserData } from "./redux/userSlice";
-import Agents from "./pages/Agents";
-import Integration from "./pages/Integration";
-import CreateAgent from "./pages/CreateAgent";
+const Agents = lazy(() => import("./pages/Agents"));
+const Integration = lazy(() => import("./pages/Integration"));
+const CreateAgent = lazy(() => import("./pages/CreateAgent"));
 import { setAgents } from "./redux/agentSlice";
 import { getAllAgents } from "./features/agent";
-import Pricing from "./pages/Pricing";
+const Pricing = lazy(() => import("./pages/Pricing"));
 
 const App = () => {
   const dispatch = useDispatch();
@@ -57,6 +57,7 @@ const App = () => {
 
   return (
     <BrowserRouter>
+      <Suspense fallback={<p>Loading...</p>}>
       <Routes>
         <Route
           path="/login"
@@ -119,6 +120,7 @@ const App = () => {
           element={<Navigate to={userData ? "/" : "/login"} replace />}
         />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 };

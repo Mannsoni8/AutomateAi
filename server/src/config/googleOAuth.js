@@ -1,7 +1,7 @@
 import { google } from "googleapis";
 import { config } from "./env.js";
 
-export const googleOauthClient = new google.auth.OAuth2(
+export const createGoogleOAuthClient = () => new google.auth.OAuth2(
   config.GOOGLE_CLIENT_ID,
   config.GOOGLE_CLIENT_SECRET,
   config.GOOGLE_REDIRECT_URI,

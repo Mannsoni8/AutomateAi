@@ -42,8 +42,7 @@ export const ensureUserIndexes = async () => {
 
 export const connectDB = async (retries = 5, delayMs = 3000) => {
   if (!config.MONGO_URI) {
-    console.error("❌ FATAL: MONGO_URI is missing in environment variables!");
-    return;
+    throw new Error("MONGO_URI is missing");
   }
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
@@ -62,7 +61,7 @@ export const connectDB = async (retries = 5, delayMs = 3000) => {
         console.info(`Retrying MongoDB connection in ${delayMs / 1000}s...`);
         await new Promise((resolve) => setTimeout(resolve, delayMs));
       } else {
-        console.error("❌ All MongoDB connection attempts failed.");
+        throw new Error("All MongoDB connection attempts failed", { cause: error });
       }
     }
   }

@@ -144,49 +144,22 @@ export const verifyPaymentController = async (req, res) => {
       });
     }
 
-    // Atomically transition status from "created" to "paid" to prevent double-credit race conditions
-    const updatedPayment = await paymentModel.findOneAndUpdate(
-      {
-        userId,
-        razorpayOrderId: razorpay_order_id,
-        status: "created",
-      },
-      {
-        $set: {
-          status: "paid",
-          razorpayPaymentId: razorpay_payment_id,
-        },
-      },
-      {
-        new: true,
-      },
+    // Credit and record the order in one user-document update. A retry repairs
+    // a failed payment-status update without awarding credits twice.
+    const updatedUser = await userModel.findOneAndUpdate(
+      { _id: userId, creditedOrders: { $ne: razorpay_order_id } },
+      { $inc: { credits: payment.credits }, $addToSet: { creditedOrders: razorpay_order_id } },
+      { returnDocument: "after" },
     );
-
-    if (!updatedPayment) {
-      return res.status(200).json({
-        success: true,
-        message: "Payment already verified.",
-        credits: req.user?.credits,
-      });
-    }
-
-    const updatedUser = await userModel.findByIdAndUpdate(
-      userId,
-      {
-        $inc: {
-          credits: updatedPayment.credits,
-        },
-      },
-      {
-        returnDocument: "after",
-      },
-    );
-
     if (!updatedUser) {
-      return res.status(404).json({
-        message: "User not found",
-      });
+      const existing = await userModel.findById(userId);
+      if (!existing) return res.status(404).json({ message: "User not found" });
+      await paymentModel.updateOne({ userId, razorpayOrderId: razorpay_order_id },
+        { $set: { status: "paid", razorpayPaymentId: razorpay_payment_id } });
+      return res.status(200).json({ success: true, message: "Payment already verified.", credits: existing.credits });
     }
+    await paymentModel.updateOne({ userId, razorpayOrderId: razorpay_order_id },
+      { $set: { status: "paid", razorpayPaymentId: razorpay_payment_id } });
 
     return res.status(200).json({
       success: true,

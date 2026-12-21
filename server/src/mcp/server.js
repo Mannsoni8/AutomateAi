@@ -14,7 +14,6 @@ import jwt from "jsonwebtoken";
 import { connectDB } from "../config/db.js";
 import integrationModel from "../model/integration.model.js";
 import { decrypt } from "../config/encrypt-decrypt.js";
-import { googleOauthClient } from "../config/googleOAuth.js";
 import { google } from "googleapis";
 import {
   convertCloudinaryToJpeg,
@@ -24,7 +23,7 @@ import {
 import axios from "axios";
 import { HumanMessage } from "@langchain/core/messages";
 import { ChatGoogle } from "@langchain/google";
-import { assertSafePublicHttpsUrl } from "../utils/validateImageUrl.js";
+import { assertSafePublicHttpsUrl, fetchPublicImage } from "../utils/validateImageUrl.js";
 
 const GEMINI_MODELS = [
   "gemini-3.8-flash",
@@ -795,10 +794,7 @@ IMPORTANT:
     try {
       const safeUrl = assertSafePublicHttpsUrl(imageUrl);
       const fetchUrl = convertCloudinaryToJpeg(safeUrl);
-      const imageResponse = await fetch(fetchUrl, {
-        headers: { "User-Agent": "AutomateAI/1.0" },
-        signal: AbortSignal.timeout(15000),
-      });
+      const imageResponse = await fetchPublicImage(fetchUrl);
 
       if (!imageResponse.ok) {
         throw new Error(`Image fetch failed: ${imageResponse.status}`);

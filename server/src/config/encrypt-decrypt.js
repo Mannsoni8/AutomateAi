@@ -5,7 +5,7 @@ const getKey = () => {
   const key = config.ENCRYPTION_KEY;
 
   if (!key || !/^[a-fA-F0-9]{64}$/.test(key)) {
-    throw new Error("ENCRYPTION_KEY must be 54 hex characters");
+    throw new Error("ENCRYPTION_KEY must be 64 hex characters");
   }
   return Buffer.from(key, "hex");
 };

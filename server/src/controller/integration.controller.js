@@ -1,25 +1,38 @@
-import { googleOauthClient, scopes } from "../config/googleOAuth.js";
+import { createGoogleOAuthClient, scopes } from "../config/googleOAuth.js";
 import jwt from "jsonwebtoken";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { config } from "../config/env.js";
 import { google } from "googleapis";
 import integrationModel from "../model/integration.model.js";
 import { encrypt } from "../config/encrypt-decrypt.js";
 import axios from "axios";
 
+const stateCookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", path: "/api/integrations" };
+const makeState = (res, userId, purpose) => {
+  const nonce = randomBytes(32).toString("hex");
+  res.cookie("oauth_nonce", nonce, { ...stateCookieOptions, maxAge: 600000 });
+  return jwt.sign({ userId: String(userId), purpose, nonce }, config.JWT_SECRET, { expiresIn: "10m" });
+};
+const verifyState = (req, res, purpose) => {
+  try {
+    const decoded = jwt.verify(req.query.state, config.JWT_SECRET, { algorithms: ["HS256"] });
+    const cookie = req.cookies?.oauth_nonce;
+    const nonce = decoded.nonce;
+    if (decoded.purpose !== purpose || !decoded.userId || typeof cookie !== "string" ||
+        typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(cookie) ||
+        !/^[a-f0-9]{64}$/.test(nonce) ||
+        !timingSafeEqual(Buffer.from(cookie), Buffer.from(nonce))) return null;
+    res.clearCookie("oauth_nonce", stateCookieOptions);
+    return decoded;
+  } catch {
+    return null;
+  }
+};
 export const connectGoogleController = async (req, res) => {
   try {
     const userId = req.user._id;
-    const state = jwt.sign(
-      {
-        userId: String(userId),
-        purpose: "google-oauth",
-      },
-      config.JWT_SECRET,
-      {
-        expiresIn: "10m",
-      },
-    );
-    const url = googleOauthClient.generateAuthUrl({
+    const state = makeState(res, userId, "google-oauth");
+    const url = createGoogleOAuthClient().generateAuthUrl({
       access_type: "offline",
       scope: scopes,
       state,
@@ -47,7 +60,8 @@ export const googleCallbackController = async (req, res) => {
       });
     }
 
-    const decoded = jwt.verify(state, config.JWT_SECRET);
+    const decoded = verifyState(req, res, "google-oauth");
+    if (!decoded) return res.status(400).json({ message: "Invalid OAuth state" });
 
     if (decoded.purpose !== "google-oauth" || !decoded.userId) {
       return res.status(400).json({
@@ -55,6 +69,7 @@ export const googleCallbackController = async (req, res) => {
       });
     }
 
+    const googleOauthClient = createGoogleOAuthClient();
     const { tokens } = await googleOauthClient.getToken(code);
 
     if (!tokens?.access_token) {
@@ -161,16 +176,7 @@ const INSTAGRAM_SCOPES = [
 export const connectInstagramController = async (req, res) => {
   try {
     const userId = req.user._id;
-    const state = jwt.sign(
-      {
-        userId: String(userId),
-        purpose: "instagram-oauth",
-      },
-      config.JWT_SECRET,
-      {
-        expiresIn: "10m",
-      },
-    );
+    const state = makeState(res, userId, "instagram-oauth");
 
     const params = new URLSearchParams({
       client_id: INSTAGRAM_APP_ID,
@@ -210,7 +216,8 @@ export const instagramCallbackController = async (req, res) => {
       });
     }
 
-    const decoded = jwt.verify(state, config.JWT_SECRET);
+    const decoded = verifyState(req, res, "instagram-oauth");
+    if (!decoded) return res.status(400).json({ message: "Invalid OAuth state" });
 
     if (decoded.purpose !== "instagram-oauth" || !decoded.userId) {
       return res.status(400).json({
@@ -516,3 +523,5 @@ export const disconnectIntegrationController = async (req, res) => {
     });
   }
 };
+
+
