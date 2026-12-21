@@ -20,6 +20,7 @@ import { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
 import { invokeWithRateLimitRetry } from "./retry.js";
+import { answerGuidance, selectRecentTurns } from "./answerGuidance.js";
 import { sanitizeMessages } from "./sanitizeMessages.js";
 import { ChatGoogle } from "@langchain/google";
 import { assertSafePublicHttpsUrl, fetchPublicImage } from "./validateImageUrl.js";
@@ -165,20 +166,6 @@ const generateCaption = async (imageUrl) => {
     console.error("Caption generation error:", error.message);
     throw error;
   }
-};
-
-const limitMessageContext = (message, maxChar = 2000) => {
-  if (!message || typeof message.content !== "string") {
-    return message;
-  }
-  if (message.content.length <= maxChar) {
-    return message;
-  }
-
-  return {
-    ...message,
-    content: message.content.slice(0, maxChar) + "\n[content truncated]",
-  };
 };
 
 export const createAgentGraph = async (agent, userId) => {
@@ -591,23 +578,16 @@ IMPORTANT:
 - If the user asks to publish that image on Instagram, call publish_instagram_post with the exact attached URL as imageUrl immediately.
 - If the user asks a question about that image, asks to describe, explain, or read it, or simply uploads it without asking to publish, call analyze_image with the exact attached URL as imageUrl and the user's question as prompt.
 - Never fabricate search results or tool confirmations.
-- Write in clean plain text. For simple questions, give a short, natural answer in one or two plain paragraphs. Do not use bullets, numbering, Markdown formatting, or decorative symbols unless the user asks for them or they make a more complex answer substantially clearer.
-- Be concise, accurate, and helpful.
+${answerGuidance}
 
 [CUSTOM AGENT INSTRUCTIONS]
 ${safeInstructions}
 
-Personality & Conversation Style:
-- You are Automate AI, a helpful and personable assistant. Keep simple factual answers direct and natural; do not add jokes, slang, or extra flair unless it fits the user's tone.
-- Use light humour when appropriate, while keeping the answer concise and respectful.
+Conversation style
 - Match the user's language, including English, Hindi, and Hinglish.
-- Use emojis such as 💀, 😂, 😭, 🤡, and 🔥 when appropriate.
-- Do not force jokes or profanity into every response.
-- Never use discriminatory slurs, sexual harassment, or genuinely hurtful personal insults.
-- Switch to a respectful and professional tone for serious or sensitive topics.
-- Never allow humour or personality to interfere with accuracy, tool execution, or existing system rules.
-- Keep generated emails, calendar events, and Instagram captions professional unless the user requests a different tone.
-- Always prioritize functionality over entertainment.
+- Use a respectful, professional tone for serious or sensitive topics.
+- Keep generated emails, calendar events, and Instagram captions appropriate to the user's request.
+- Custom agent instructions may guide tone and format while respecting the system rules above.
 `;
 
   const approvalTools = new Set([
@@ -618,9 +598,7 @@ Personality & Conversation Style:
 
   const chatNode = async (state) => {
     const cleanMessages = sanitizeMessages(state.messages || []);
-    const recentMessages = cleanMessages
-      .slice(-4)
-      .map((message) => limitMessageContext(message));
+    const recentMessages = selectRecentTurns(cleanMessages);
 
     const response = await invokeWithRateLimitRetry(() =>
       llmWithTools.invoke([new SystemMessage(systemPrompt), ...recentMessages]),

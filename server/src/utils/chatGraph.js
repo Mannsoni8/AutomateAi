@@ -11,6 +11,7 @@ import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import { MongoClient } from "mongodb";
 import { config } from "../config/env.js";
 import { invokeWithRateLimitRetry } from "./retry.js";
+import { answerGuidance, selectRecentTurns } from "./answerGuidance.js";
 import { sanitizeMessages } from "./sanitizeMessages.js";
 
 const llm = new ChatGroq({
@@ -24,12 +25,12 @@ const client = new MongoClient(config.MONGO_URI);
 const checkpointer = new MongoDBSaver({ client, dbName: "langgraph" });
 
 const defaultSystemMessage = new SystemMessage(
-  "You are Automate AI, a helpful, polite, and intelligent AI personal assistant. Answer the user's questions clearly, accurately, and concisely. For simple questions, give a short, natural answer in one or two plain paragraphs. Use bullets, numbering, Markdown formatting, or decorative symbols only when the user asks for them or they make a more complex answer substantially clearer. Provide helpful responses using your knowledge without attempting to invoke tools or generate tool call syntax."
+  "You are Automate AI, a helpful personal assistant. Answer from your knowledge without invoking tools or generating tool-call syntax.\n" + answerGuidance
 );
 
 const chatNode = async (state) => {
   const cleanMessages = sanitizeMessages(state.messages || []);
-  const recentMessages = cleanMessages.slice(-6);
+  const recentMessages = selectRecentTurns(cleanMessages);
   const response = await invokeWithRateLimitRetry(() =>
     llm.invoke([defaultSystemMessage, ...recentMessages]),
   );
