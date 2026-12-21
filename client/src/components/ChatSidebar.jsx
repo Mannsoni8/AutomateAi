@@ -4,6 +4,8 @@ import {
   Bot,
   MessageSquare,
   PanelLeftClose,
+  Pencil,
+  Check,
   Search,
   Settings2,
   Trash2,
@@ -46,6 +48,38 @@ const groupChatsByDate = (chats) => {
   return groups;
 };
 
+function ChatRow({ chat, active, onSelect, onDelete, onRename }) {
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState("");
+  const save = (e) => {
+    e.preventDefault();
+    if (!draft.trim()) return;
+    onRename(chat.id, draft);
+    setRenaming(false);
+  };
+  return <div className={`group flex min-w-0 items-center gap-1 rounded-xl px-2 py-1 text-xs ${active ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5"}`}>
+    {renaming ? <form onSubmit={save} className="flex min-w-0 flex-1 items-center gap-1">
+      <input autoFocus aria-label="Chat title" value={draft} maxLength={100} onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => { if (e.key === "Escape") setRenaming(false); }}
+        className="min-w-0 flex-1 rounded bg-black/30 px-1 py-1 text-white outline-violet-400" />
+      <button type="submit" aria-label="Save title"><Check size={14} /></button>
+      <button type="button" aria-label="Cancel rename" onClick={() => setRenaming(false)}><X size={14} /></button>
+    </form> : <>
+      <button type="button" onClick={() => onSelect(chat.id)} title={chat.title || "Untitled chat"}
+        aria-current={active ? "page" : undefined}
+        className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left">
+        <MessageSquare size={14} className="shrink-0 text-zinc-500" />
+        <span className="truncate">{chat.title || "Untitled chat"}</span>
+      </button>
+      <button type="button" aria-label="Rename chat" title="Rename chat"
+        onClick={() => { setDraft(chat.title || ""); setRenaming(true); }}
+        className="rounded p-1.5 hover:text-white md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"><Pencil size={13} /></button>
+      <button type="button" aria-label="Delete chat" title="Delete chat" onClick={() => { if (window.confirm("Delete this chat?")) onDelete(chat.id); }}
+        className="rounded p-1.5 hover:text-red-400 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"><Trash2 size={13} /></button>
+    </>}
+  </div>;
+}
+
 export const ChatSidebar = ({
   isOpen,
   onClose,
@@ -53,6 +87,8 @@ export const ChatSidebar = ({
   activeChatId,
   onSelectChat,
   onDeleteChat,
+  onRenameChat,
+  busy = false,
   userData,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -77,7 +113,7 @@ export const ChatSidebar = ({
       )}
 
       {/* Sidebar Container */}
-      <aside
+      <aside inert={!isOpen} aria-hidden={!isOpen}
         className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/[0.08] bg-[#121317] transition-all duration-300 ease-in-out md:static md:z-20 ${
           isOpen
             ? "translate-x-0"
@@ -159,43 +195,9 @@ export const ChatSidebar = ({
                   </h4>
                   <div className="flex flex-col gap-0.5">
                     {groupItems.map((chat) => {
-                      const isActive = chat.id === activeChatId;
-                      return (
-                        <div
-                          key={chat.id}
-                          onClick={() => {
-                            onSelectChat(chat.id);
-                            if (window.innerWidth < 768) onClose();
-                          }}
-                          className={`group relative flex cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs transition ${
-                            isActive
-                              ? "border border-violet-500/30 bg-white/[0.08] font-medium text-white shadow-xs"
-                              : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-                          }`}>
-                          <div className="flex min-w-0 flex-1 items-center gap-2 pr-1">
-                            <MessageSquare
-                              size={14}
-                              className={`shrink-0 ${
-                                isActive ? "text-violet-400" : "text-zinc-500"
-                              }`}
-                            />
-                            <span className="truncate">
-                              {chat.title || "Untitled Chat"}
-                            </span>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDeleteChat(chat.id);
-                            }}
-                            title="Delete chat"
-                            className="opacity-0 transition hover:text-red-400 group-hover:opacity-100">
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      );
+                      return <ChatRow key={chat.id} chat={chat} active={chat.id === activeChatId}
+                        onSelect={(id) => { if (busy) return; onSelectChat(id); if (window.innerWidth < 768) onClose(); }}
+                        onDelete={onDeleteChat} onRename={onRenameChat} />;
                     })}
                   </div>
                 </div>

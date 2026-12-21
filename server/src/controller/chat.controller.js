@@ -1,4 +1,5 @@
 import { HumanMessage } from "@langchain/core/messages";
+import { buildBranchMessages } from "../utils/chatHistory.js";
 import { Command } from "@langchain/langgraph";
 import workFlow from "../utils/chatGraph.js";
 import agentModel from "../model/agent.model.js";
@@ -6,13 +7,10 @@ import { createAgentGraph } from "../utils/agentGraph.js";
 import { deductCredits } from "../utils/deductCredits.js";
 import { isSafeCloudinaryImageUrl } from "../utils/validateImageUrl.js";
 
-const formatPlainTextResponse = (text) => {
-  if (typeof text !== "string") return "";
-  return text
-    .replace(/^(\s*)\*\s+/gm, "$1- ")
-    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
-    .replace(/\*([^*\n]+)\*/g, "$1")
-    .replace(/\*/g, "");
+const formatPlainTextResponse = (content) => {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) return content.filter(part => part?.type === "text").map(part => part.text || "").join("\n");
+  return "";
 };
 
 const buildUserThreadId = (userId, clientThreadId, suffix = "default") => {
@@ -85,7 +83,7 @@ export const chatController = async (req, res) => {
 
     const data = await graphToInvoke.invoke(
       {
-        messages: [new HumanMessage(messageContent)],
+        messages: [...buildBranchMessages(req.body.branchHistory), new HumanMessage(messageContent)],
       },
       { configurable: { thread_id: threadId }, recursionLimit: 25 },
     );
@@ -187,7 +185,7 @@ export const agentChatController = async (req, res) => {
 
     const result = await graph.invoke(
       {
-        messages: [new HumanMessage(messageContent)],
+        messages: [...buildBranchMessages(req.body.branchHistory), new HumanMessage(messageContent)],
       },
       { configurable: { thread_id: threadId }, recursionLimit: 25 },
     );

@@ -12,6 +12,7 @@ import {
   PanelLeft,
   Plus,
   Settings2,
+  Pencil,
   SquarePen,
   Trash2,
   UserRound,
@@ -35,6 +36,8 @@ import { setUserData } from "@/redux/userSlice";
 import { setSelectedAgent } from "@/redux/agentSlice";
 import { Textarea } from "@/components/ui/textarea";
 import { agentChat, chat, resumeChat } from "@/features/chat";
+import { AssistantContent } from "@/components/AssistantContent";
+import { branchHistory, editConversation, makeChatTitle } from "@/lib/chatContent";
 import { ChatSidebar } from "@/components/ChatSidebar";
 
 const getStoredChats = (userId) => {
@@ -94,6 +97,11 @@ const HomePage = () => {
     return true;
   });
   const [chats, setChats] = useState([]);
+  const [branchId, setBranchId] = useState(null);
+  const [editingIndex, setEditingIndex] = useState(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [editError, setEditError] = useState("");
+  const busy = chatLoading || approvingIndex !== null || rejectingIndex !== null;
 
   const { userData } = useSelector((state) => state.user || {});
   const { agents = [], selectedAgent } = useSelector(
@@ -115,13 +123,8 @@ const HomePage = () => {
 
     setChats((prevChats) => {
       const existingIndex = prevChats.findIndex((c) => c.id === chatSessionId);
-      const firstUserMsg =
-        messages.find((m) => m.role === "user")?.content ||
-        (selectedAgent ? "Agent Task" : "New Chat");
-      const title =
-        firstUserMsg.length > 36
-          ? firstUserMsg.slice(0, 36).trim() + "..."
-          : firstUserMsg;
+      const firstUser = messages.find((m) => m.role === "user");
+      const title = makeChatTitle(firstUser?.content, Boolean(firstUser?.image_url));
 
       let updated;
       if (existingIndex >= 0) {
@@ -129,7 +132,8 @@ const HomePage = () => {
         updated[existingIndex] = {
           ...updated[existingIndex],
           messages,
-          title: prevChats[existingIndex].title || title,
+          title: prevChats[existingIndex].titleManual ? prevChats[existingIndex].title : title,
+          branchId,
           updatedAt: Date.now(),
         };
       } else {
@@ -137,6 +141,7 @@ const HomePage = () => {
           id: chatSessionId,
           title,
           agentId: selectedAgent || null,
+          branchId,
           createdAt: Date.now(),
           updatedAt: Date.now(),
           messages,
@@ -147,7 +152,7 @@ const HomePage = () => {
       saveStoredChats(userData?._id, updated);
       return updated;
     });
-  }, [messages, chatSessionId, selectedAgent, userData?._id]);
+  }, [messages, chatSessionId, selectedAgent, userData?._id, branchId]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
@@ -278,42 +283,51 @@ const HomePage = () => {
     }
   };
 
-  const handleSend = async (e) => {
+  const handleSend = async (e, edit = null) => {
     e?.preventDefault();
 
-    if ((!input.trim() && !selectedImage) || chatLoading) return;
+    if (busy || (edit ? !edit.content.trim() : (!input.trim() && !selectedImage))) return;
 
-    const messageContent = input.trim();
+    const messageContent = edit ? edit.content.trim() : input.trim();
+    const nextBranch = edit ? (globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2)) : branchId;
+    const prefix = edit ? messages.slice(0, edit.index) : null;
     setChatLoading(true);
+    setEditError("");
+    const previousMessages = messages;
+    const previousBranch = branchId;
 
     try {
-      let image = uploadedImage;
+      let image = edit ? { secure_url: messages[edit.index]?.image_url } : uploadedImage;
 
-      if (selectedImage && !image?.secure_url) {
+      if (!edit && selectedImage && !image?.secure_url) {
         image = await uploadToCloudinary();
       }
 
-      if (selectedImage && !image?.secure_url) {
+      if (!edit && selectedImage && !image?.secure_url) {
         throw new Error("Image upload failed");
       }
 
       const prompt = messageContent || "Describe this image in detail";
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "user",
-          content: messageContent,
-          image_url: image?.secure_url || null,
-        },
-      ]);
+      if (edit) {
+        setMessages(editConversation(messages, edit.index, messageContent));
+        setBranchId(nextBranch);
+        setEditingIndex(null);
+        setEditDraft("");
+      } else {
+        setEditingIndex(null);
+        setMessages((prev) => [...prev, {
+          role: "user", content: messageContent, image_url: image?.secure_url || null,
+        }]);
+      }
 
-      setInput("");
+      if (!edit) setInput("");
 
       const payload = {
         message: prompt,
         image_url: image?.secure_url || null,
-        threadId: `${userData?._id || "user"}:${chatSessionId}:${selectedAgent || "default"}`,
+        threadId: `${userData?._id || "user"}:${chatSessionId}:${selectedAgent || "default"}${nextBranch ? ":branch-" + nextBranch : ""}`,
+        ...(edit ? { branchHistory: branchHistory(prefix) } : {}),
       };
 
       const response = selectedAgent
@@ -355,9 +369,17 @@ const HomePage = () => {
           .catch(() => {});
       }
 
-      clearSelectedImage();
+      if (!edit) clearSelectedImage();
     } catch (error) {
       console.error("Chat error:", error);
+      if (edit) {
+        setMessages(previousMessages);
+        setBranchId(previousBranch);
+        setEditingIndex(edit.index);
+        setEditDraft(messageContent);
+        setEditError(error.response?.data?.message || "Could not regenerate. Please try again.");
+        return;
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -375,6 +397,7 @@ const HomePage = () => {
   };
 
   const handleApproval = async (messageIndex, approved) => {
+    if (busy) return;
     const targetMsg = messages[messageIndex];
     if (!targetMsg || !targetMsg.interrupted || targetMsg.status !== "pending")
       return;
@@ -456,20 +479,30 @@ const HomePage = () => {
   };
 
   const handleSelectChat = (chatId) => {
+    if (busy) return;
     const target = chats.find((c) => c.id === chatId);
     if (!target) return;
     setChatSessionId(target.id);
+    setBranchId(target.branchId || null);
+    setEditingIndex(null);
     setMessages(target.messages || []);
-    if (target.agentId) {
-      dispatch(setSelectedAgent(target.agentId));
-    }
+    dispatch(setSelectedAgent(target.agentId || ""));
     clearSelectedImage();
     setInput("");
     setApprovingIndex(null);
     setRejectingIndex(null);
   };
 
+  const handleRenameChat = (chatId, value) => {
+    const title = value.replace(/\s+/g, " ").trim().slice(0, 100);
+    if (!title) return;
+    const updated = chats.map(c => c.id === chatId ? { ...c, title, titleManual: true } : c);
+    setChats(updated);
+    saveStoredChats(userData?._id, updated);
+  };
+
   const handleDeleteChat = (chatId) => {
+    if (busy) return;
     const updated = chats.filter((c) => c.id !== chatId);
     setChats(updated);
     saveStoredChats(userData?._id, updated);
@@ -479,6 +512,9 @@ const HomePage = () => {
   };
 
   const handleNewChat = () => {
+    if (busy) return;
+    setBranchId(null);
+    setEditingIndex(null);
     setMessages([]);
     setInput("");
     clearSelectedImage();
@@ -510,6 +546,8 @@ const HomePage = () => {
         onSelectChat={handleSelectChat}
         onNewChat={handleNewChat}
         onDeleteChat={handleDeleteChat}
+        onRenameChat={handleRenameChat}
+        busy={busy}
         userData={userData}
       />
 
@@ -556,8 +594,13 @@ const HomePage = () => {
 Automate AI
               </span>
             </Link>
+            <span className="hidden h-5 w-px bg-white/15 sm:block" />
+            <span className="max-w-[24vw] truncate text-xs sm:max-w-[min(34vw,20rem)] text-zinc-400 sm:text-sm"
+              title={chats.find(c => c.id === chatSessionId)?.title || "New chat"}>
+              {chats.find(c => c.id === chatSessionId)?.title || "New chat"}
+            </span>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <Link
               to="/pricing"
               className="flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-300 transition hover:border-violet-500/50 hover:bg-violet-500/20 hover:text-white"
@@ -719,7 +762,7 @@ Automate AI
                       )}
 
                       <div
-                        className={`max-w-[85%] break-words px-4 py-3 text-sm leading-7 sm:max-w-[75%] ${
+                        className={`min-w-0 max-w-[85%] break-words px-4 py-3 text-sm leading-7 sm:max-w-[75%] ${
                           message.role === "user"
                             ? "rounded-2xl rounded-tr-sm bg-gradient-to-br from-violet-600/90 to-indigo-600/90 border border-violet-400/25 text-white shadow-[0_4px_20px_rgba(109,40,217,0.25)]"
                             : `${darkPanel} rounded-2xl rounded-tl-sm text-zinc-200`
@@ -920,10 +963,34 @@ Automate AI
                                 className="mb-3 max-h-64 max-w-full rounded-xl object-contain"
                               />
                             )}
-                            {message.content && (
-                              <p className="whitespace-pre-wrap">
-                                {message.content}
-                              </p>
+                            {message.role === "user" && editingIndex === index ? (
+                              <form className="flex min-w-48 flex-col gap-2" onSubmit={(e) => {
+                                e.preventDefault();
+                                void handleSend(null, { index, content: editDraft });
+                              }}>
+                                <textarea autoFocus aria-label="Edit message" value={editDraft}
+                                  onChange={(e) => setEditDraft(e.target.value)}
+                                  className="min-h-24 w-full rounded-lg bg-black/20 p-2 text-sm text-white outline-2 outline-violet-300" />
+                                {editError && <p role="alert" className="text-xs text-red-200">{editError}</p>}
+                                <p className="text-xs leading-5 text-violet-100">Resubmitting removes later messages. Completed actions remain completed.</p>
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  <button type="button" onClick={() => setEditingIndex(null)} className="rounded-lg px-3 py-1 text-xs hover:bg-white/10">Cancel</button>
+                                  <button type="submit" disabled={!editDraft.trim() || busy} className="rounded-lg bg-white px-3 py-1 text-xs font-medium text-zinc-900 disabled:opacity-50">Save &amp; regenerate</button>
+                                </div>
+                              </form>
+                            ) : message.role === "assistant" ? (
+                              <AssistantContent content={message.content || ""} />
+                            ) : (
+                              <>
+                                {message.content && <p className="whitespace-pre-wrap">{message.content}</p>}
+                                <div className="mt-1 flex justify-end">
+                                  <button type="button" aria-label="Edit message" title="Edit message" disabled={busy}
+                                    onClick={() => { setEditingIndex(index); setEditDraft(message.content || ""); setEditError(""); }}
+                                    className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs text-violet-100 hover:bg-white/10 focus-visible:outline-2">
+                                    <Pencil size={14} /> Edit
+                                  </button>
+                                </div>
+                              </>
                             )}
                           </>
                         )}
@@ -1080,7 +1147,7 @@ Automate AI
                     </DropdownMenu>
                   </div>
 
-                  <div className="flex gap-5">
+                  <div className="flex gap-2 sm:gap-5">
                     <Button
                       type="button"
                       variant="outline"
@@ -1095,7 +1162,7 @@ Automate AI
                       type="submit"
                       disabled={
                         (!input.trim() && !selectedImage) ||
-                        chatLoading ||
+                        busy ||
                         imageUploading
                       }
                       size="icon"
