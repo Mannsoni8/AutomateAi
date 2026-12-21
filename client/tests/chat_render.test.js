@@ -14,8 +14,9 @@ test("Markdown responses render code copy controls and formatted content", async
     assert.match(html, /<h1>Example<\/h1>/);
     assert.match(html, /<strong>Bold<\/strong>/);
     assert.match(html, /Copy code/);
-    assert.match(html, /Copy response/);
+    assert.doesNotMatch(html, /Copy response/);
     assert.match(html, / {2}const x = 1;/);
   } finally { await server.close(); }
 });
+
 

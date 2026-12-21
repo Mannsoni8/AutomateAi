@@ -18,7 +18,7 @@ async function copyText(text) {
   if (!copied) throw new Error("Copy failed");
 }
 
-export function CopyButton({ text, label = "Copy response" }) {
+export function CopyButton({ text, label = "Copy code" }) {
   const [feedback, setFeedback] = useState("");
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -56,6 +56,6 @@ export function AssistantContent({ content }) {
         a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
       }}>{content || ""}</ReactMarkdown>
     </div>
-    {content?.trim() && <CopyButton text={content} />}
   </div>;
 }
+
